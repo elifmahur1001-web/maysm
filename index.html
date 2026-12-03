@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>MEDAS - Sıhhiye Medikal Asistan Sistemi</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #131a22;
+    --panel-2: #1a2430;
+    --border: #263445;
+    --text: #e8eef5;
+    --muted: #8fa3b8;
+    --red: #e53935;
+    --red-bg: rgba(229, 57, 53, 0.16);
+    --green: #2e7d32;
+    --green-bright: #43a047;
+    --yellow: #f9a825;
+    --yellow-bg: rgba(249, 168, 37, 0.15);
+    --purple: #8e24aa;
+    --cyan: #00acc1;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden; touch-action: manipulation;
+  }
+
+  /* Splash Screen - Sıhhiye Hilal Amblemi */
+  #splash {
+    position: fixed; inset: 0; z-index: 9999;
+    background: radial-gradient(circle at center, #182330 0%, #070a0e 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; transition: opacity 0.4s ease;
+  }
+  .crescent-ring {
+    width: 118px; height: 118px; border-radius: 50%;
+    border: 2.5px solid rgba(229,57,53,0.8);
+    background: radial-gradient(circle, rgba(229,57,53,0.16) 0%, rgba(11,15,20,0.9) 75%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 32px rgba(229,57,53,0.45);
+    animation: pulse 1.8s infinite; margin-bottom: 22px;
+  }
+  .crescent-ring svg { width: 66px; height: 66px; filter: drop-shadow(0 0 10px rgba(229,57,53,0.8)); }
+  @keyframes pulse {
+    0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(229,57,53,0.65); }
+    70% { transform: scale(1.04); box-shadow: 0 0 0 26px rgba(229,57,53,0); }
+    100% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(229,57,53,0); }
+  }
+  #splash h1 { margin: 0; font-size: 30px; letter-spacing: 5px; color: #fff; font-weight: 900; }
+  #splash .sub { color: var(--red); font-size: 12px; font-weight: 800; letter-spacing: 2px; margin-top: 6px; }
+  #splash p { color: var(--muted); font-size: 13px; margin: 10px 0 28px; max-width: 300px; line-height: 1.45; }
+  .start-btn {
+    background: var(--red); color: #fff; border: none; border-radius: 12px;
+    padding: 16px 32px; font-size: 16px; font-weight: 900; letter-spacing: 1px;
+    width: 100%; max-width: 280px; box-shadow: 0 6px 22px rgba(229,57,53,0.45);
+  }
+  .start-btn:active { transform: scale(0.97); }
+
+  /* App Layout */
+  #app { display: flex; flex-direction: column; height: 100%; width: 100%; }
+
+  /* Header */
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 8px 10px; display: flex; align-items: center; justify-content: space-between;
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .brand { font-weight: 900; font-size: 15px; letter-spacing: 1.5px; display: flex; align-items: center; gap: 6px; }
+  .brand svg { width: 18px; height: 18px; }
+  .header-actions { display: flex; gap: 5px; }
+  .icon-btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; padding: 6px 8px; font-size: 11px; font-weight: 800;
+  }
+  .icon-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,172,193,0.12); }
+
+  /* Phase Bar */
+  .phase-bar {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 6px 8px; background: #0e141b; border-bottom: 1px solid var(--border);
+  }
+  .phase-btn {
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    padding: 8px 4px; border-radius: 8px; font-size: 11px; font-weight: 800; text-align: center;
+  }
+  .phase-btn.active { background: var(--red-bg); border-color: var(--red); color: #fff; }
+
+  /* Main Views */
+  main { flex: 1; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Role Badge */
+  .meta-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap; }
+  .badge {
+    font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 6px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge-tim { background: rgba(46,125,50,0.25); border: 1px solid var(--green-bright); color: #a5d6a7; }
+  .badge-uzman { background: var(--yellow-bg); border: 1px solid var(--yellow); color: #ffe082; }
+  .step-tag { font-size: 11px; color: var(--muted); font-weight: 700; }
+
+  /* Cards */
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 15px; margin-bottom: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  }
+  .card-section {
+    display: inline-block; background: var(--red); color: #fff;
+    font-size: 11px; font-weight: 900; padding: 4px 10px; border-radius: 6px;
+    letter-spacing: 0.8px; margin-bottom: 10px;
+  }
+  .card-title { font-size: 19px; font-weight: 800; line-height: 1.3; margin: 0 0 10px; color: #fff; }
+  .card-body { font-size: 14px; line-height: 1.5; color: #cfdbe8; margin: 0; white-space: pre-line; }
+
+  .alert-box {
+    margin-top: 12px; padding: 12px; border-radius: 10px;
+    background: var(--red-bg); border-left: 4px solid var(--red);
+    font-size: 13px; line-height: 1.45; color: #ffcdd2; font-weight: 600;
+  }
+  .note-box {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    background: var(--yellow-bg); border-left: 4px solid var(--yellow);
+    font-size: 13px; line-height: 1.45; color: #ffecb3;
+  }
+
+  /* Buttons */
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .btn-full { grid-column: 1 / -1; }
+  .act-btn {
+    border: none; border-radius: 12px; padding: 15px 12px;
+    font-size: 15px; font-weight: 900; color: #fff; letter-spacing: 0.5px;
+  }
+  .act-btn:active { transform: scale(0.97); }
+  .btn-yes { background: var(--red); box-shadow: 0 4px 12px rgba(229,57,53,0.35); }
+  .btn-no { background: var(--green); box-shadow: 0 4px 12px rgba(46,125,50,0.35); }
+  .btn-next { background: var(--cyan); color: #061317; }
+  .btn-back { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); padding: 10px; font-size: 13px; width: 100%; }
+
+  /* Body Map */
+  .tool-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tool-chip {
+    flex: 1; min-width: 85px; background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--muted); padding: 8px 6px; border-radius: 8px; font-size: 11px; font-weight: 800; text-align: center;
+  }
+  .tool-chip.active { border-color: var(--red); background: var(--red-bg); color: #fff; }
+  .body-stage {
+    position: relative; width: 100%; max-width: 280px; margin: 0 auto;
+    background: #0d131a; border: 1px solid var(--border); border-radius: 14px; padding: 10px;
+  }
+  .body-stage svg { width: 100%; height: auto; display: block; }
+  .marker-list { margin-top: 10px; }
+
+  /* Simulator */
+  .sim-opt {
+    width: 100%; text-align: left; background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--text); padding: 13px; border-radius: 10px; font-size: 13px; font-weight: 700;
+    margin-bottom: 8px; line-height: 1.4;
+  }
+  .sim-opt.correct { background: rgba(46,125,50,0.3); border-color: var(--green-bright); color: #c8e6c9; }
+  .sim-opt.wrong { background: var(--red-bg); border-color: var(--red); color: #ffcdd2; }
+
+  /* Voice Dock & Bottom Nav */
+  .voice-dock {
+    background: var(--panel); border-top: 1px solid var(--border);
+    padding: 7px 10px; padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+  .voice-status {
+    font-size: 11px; color: var(--cyan); text-align: center; margin-bottom: 5px;
+    min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .voice-controls { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .ptt-btn {
+    background: linear-gradient(135deg, #00838f, #00acc1); color: #fff;
+    border: none; border-radius: 11px; padding: 12px; font-size: 14px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .ptt-btn.listening { background: var(--red); animation: pulse 1.2s infinite; }
+  .nav-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 7px; }
+  .tab-btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    padding: 8px 2px; border-radius: 8px; font-size: 10px; font-weight: 800; text-align: center;
+  }
+  .tab-btn.active { border-color: var(--cyan); color: #fff; background: rgba(0,172,193,0.18); }
+
+  /* MUYAK & Settings */
+  .muyak-item {
+    background: var(--panel-2); border-left: 3px solid var(--cyan);
+    padding: 9px 10px; border-radius: 8px; margin-bottom: 7px; font-size: 13px;
+  }
+  .muyak-time { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .vital-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .vital-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; }
+  .vital-box label { display: block; font-size: 10px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+  .vital-box input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); color: #fff;
+    border-radius: 6px; padding: 6px; text-align: center; font-size: 15px; font-weight: 800;
+  }
+  .qa-answer {
+    background: rgba(0,172,193,0.14); border: 1px solid var(--cyan); border-radius: 10px;
+    padding: 11px; margin-bottom: 10px; font-size: 13px; color: #e0f7fa; display: none;
+  }
+  input[type="password"] {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); color: #fff;
+    padding: 12px; border-radius: 8px; font-size: 14px; margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN: SIHHİYE HİLAL AMBLEMİ -->
+<div id="splash">
+  <div class="crescent-ring">
+    <!-- Kırmızı Sıhhiye Hilali (Ay Simgesi) -->
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <path d="M62 12 A38 38 0 1 0 62 88 A30 30 0 1 1 62 12 Z" fill="#e53935"/>
+    </svg>
+  </div>
+  <h1>MEDAS</h1>
+  <div class="sub">SIHHİYE MEDİKAL ASİSTAN SİSTEMİ</div>
+  <p>MARCH / PAWS Taktik Karar Destek<br>Sesli Asistan • Vücut Haritası • Dijital MUYAK</p>
+  <button class="start-btn" onclick="startApp()">MÜDAHALEYİ BAŞLAT</button>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 100 100"><path d="M62 12 A38 38 0 1 0 62 88 A30 30 0 1 1 62 12 Z" fill="#e53935"/></svg>
+      MEDAS
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn active" id="wakeBtn" onclick="toggleWakeLock()">⚡ EKRAN</button>
+      <button class="icon-btn active" id="ttsToggle" onclick="toggleTTS()">🔊</button>
+      <button class="icon-btn" id="autoListenToggle" onclick="toggleAutoListen()">🎙️</button>
+      <button class="icon-btn" onclick="switchTab('settings')">⚙️</button>
+      <button class="icon-btn" onclick="resetCase()">↺</button>
+    </div>
+  </header>
+
+  <div class="phase-bar" id="phaseBar">
+    <button class="phase-btn active" id="ph1" onclick="jumpPhase('f1_start')">FAZ 1: ATEŞ ALTI</button>
+    <button class="phase-btn" id="ph2" onclick="jumpPhase('f2_triyaj')">FAZ 2: EMNİYETLİ</button>
+    <button class="phase-btn" id="ph3" onclick="jumpPhase('f3_devir')">FAZ 3: TAHLİYE</button>
+  </div>
+
+  <main>
+    <!-- OFFLINE VOICE Q&A BANNER -->
+    <div class="qa-answer" id="qaBanner"></div>
+
+    <!-- VIEW 1: MARCH / PAWS AKIŞ -->
+    <div class="view active" id="view-flow">
+      <div class="meta-row">
+        <span class="badge" id="roleBadge">MYSM</span>
+        <span class="step-tag" id="schemaTag">ŞEKİL-1</span>
+      </div>
+      <div class="card">
+        <div class="card-section" id="cardSection">ATEŞ ALTINDA MÜDAHALE</div>
+        <h2 class="card-title" id="cardTitle">Yükleniyor...</h2>
+        <p class="card-body" id="cardBody"></p>
+        <div class="alert-box" id="cardAlert" style="display:none;"></div>
+        <div class="note-box" id="cardNote" style="display:none;"></div>
+        <div class="btn-grid" id="btnGrid"></div>
+      </div>
+      <button class="act-btn btn-back" onclick="goBack()">← Önceki Adım</button>
+    </div>
+
+    <!-- VIEW 2: İNTERAKTİF VÜCUT HARİTASI -->
+    <div class="view" id="view-body">
+      <div class="card">
+        <div class="card-section">YARA & TURNİKE HARİTASI</div>
+        <div class="tool-row" id="bodyTools">
+          <button class="tool-chip active" onclick="selectBodyTool('Turnike', '#e53935', this)">🔴 Turnike</button>
+          <button class="tool-chip" onclick="selectBodyTool('Göğüs Bandı', '#00acc1', this)">🔵 Göğüs Bandı</button>
+          <button class="tool-chip" onclick="selectBodyTool('Yara/Kanama', '#ff7043', this)">🟠 Yara</button>
+          <button class="tool-chip" onclick="selectBodyTool('Yanık', '#f9a825', this)">🟡 Yanık</button>
+          <button class="tool-chip" onclick="selectBodyTool('Kırık', '#ba68c8', this)">🟣 Kırık</button>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">İşaretlemek için vücut üzerindeki bölgeye dokun (MUYAK'a otomatik işlenir):</p>
+        <div class="body-stage">
+          <svg id="bodySvg" viewBox="0 0 200 420" onclick="markBody(event)">
+            <!-- Taktik İnsan Silüeti -->
+            <g fill="#1c2735" stroke="#455a64" stroke-width="2">
+              <circle cx="100" cy="40" r="24" data-zone="Baş/Boyun"/>
+              <rect x="88" y="64" width="24" height="14" rx="4" data-zone="Boyun"/>
+              <path d="M62 78 L138 78 L132 155 L68 155 Z" data-zone="Göğüs"/>
+              <path d="M68 155 L132 155 L128 215 L72 215 Z" data-zone="Karın/Pelvis"/>
+              <!-- Sol & Sağ Kollar -->
+              <path d="M62 80 L36 145 L24 205 L40 210 L54 152 L66 105 Z" data-zone="Sağ Kol"/>
+              <path d="M138 80 L164 145 L176 205 L160 210 L146 152 L134 105 Z" data-zone="Sol Kol"/>
+              <!-- Sol & Sağ Bacaklar -->
+              <path d="M72 215 L98 215 L94 315 L88 400 L68 400 L70 315 Z" data-zone="Sağ Bacak"/>
+              <path d="M102 215 L128 215 L130 315 L132 400 L112 400 L106 315 Z" data-zone="Sol Bacak"/>
+            </g>
+            <!-- İşaretçiler buraya eklenir -->
+            <g id="bodyMarkers"></g>
+          </svg>
+        </div>
+        <div class="marker-list" id="markerSummary"></div>
+        <button class="act-btn btn-back" style="margin-top:8px;" onclick="clearBodyMarkers()">Haritayı Temizle</button>
+      </div>
+    </div>
+
+    <!-- VIEW 3: EĞİTİM SİMÜLATÖRÜ -->
+    <div class="view" id="view-sim">
+      <div class="card">
+        <div class="meta-row">
+          <span class="card-section" style="margin:0;">EĞİTİM SİMÜLATÖRÜ</span>
+          <span class="step-tag" id="simScoreTag">Skor: 0 / 0</span>
+        </div>
+        <h2 class="card-title" id="simTitle">Senaryo Yükleniyor...</h2>
+        <p class="card-body" id="simDesc" style="margin-bottom:14px;"></p>
+        <div id="simOptions"></div>
+        <div class="note-box" id="simFeedback" style="display:none;"></div>
+        <button class="act-btn btn-next" id="simNextBtn" style="width:100%;margin-top:12px;display:none;" onclick="nextSim()">SONRAKİ SENARYO →</button>
+      </div>
+    </div>
+
+    <!-- VIEW 4: DİJİTAL MUYAK -->
+    <div class="view" id="view-muyak">
+      <div class="card">
+        <div class="card-section">DİJİTAL MUYAK KARTI</div>
+        <div class="vital-grid">
+          <div class="vital-box">
+            <label>NABIZ (dk)</label>
+            <input type="number" id="v-nabiz" placeholder="--" onchange="logVital('Nabız', this.value)">
+          </div>
+          <div class="vital-box">
+            <label>SpO2 (%)</label>
+            <input type="number" id="v-spo2" placeholder="--" onchange="logVital('SpO2', this.value + '%')">
+          </div>
+          <div class="vital-box">
+            <label>SKB (mmHg)</label>
+            <input type="number" id="v-skb" placeholder="--" onchange="logVital('SKB', this.value + ' mmHg')">
+          </div>
+        </div>
+        <button class="act-btn btn-next" style="width:100%; padding:12px; font-size:14px; margin-bottom:12px;" onclick="copyMuyak()">📋 MUYAK RAPORUNU KOPYALA</button>
+        <div id="muyakList"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 5: KOMUTLAR & API -->
+    <div class="view" id="view-settings">
+      <div class="card">
+        <div class="card-section">SESLİ KOMUT REHBERİ</div>
+        <p class="card-body">• <b>"Evet" / "Hayır" / "Devam" / "Geri" / "Tekrar"</b>
+• <b>"TXA dozu ne?"</b>
+• <b>"Antibiyotik ne vereyim?"</b>
+• <b>"Ağrı kesici ne?"</b>
+• <b>"Turnike değiştireyim mi?"</b>
+• <b>"Oksijen ne zaman?"</b>
+• <b>"Nabız 110"</b> / <b>"Satürasyon 88"</b> / <b>"Tansiyon 95"</b></p>
+      </div>
+      <div class="card">
+        <div class="card-section">YAPAY ZEKA API (SONRADAN EKLENEBİLİR)</div>
+        <p class="card-body" style="margin-bottom:10px;">Şu an %100 çevrimdışı kural motoru aktif. İleride Gemini API eklemek için anahtarını buraya kaydedebilirsin:</p>
+        <input type="password" id="apiKeyInput" placeholder="Gemini API Anahtarı">
+        <button class="act-btn btn-next" style="width:100%; padding:12px; font-size:14px;" onclick="saveApiKey()">ANAHTARI KAYDET</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- VOICE & BOTTOM NAV -->
+  <div class="voice-dock">
+    <div class="voice-status" id="voiceStatus">Sesli komut hazır. "KONUŞ" butonuna bas.</div>
+    <div class="voice-controls">
+      <button class="ptt-btn" id="pttBtn" onclick="startListening()">🎙️ KONUŞ / KOMUT VER</button>
+      <button class="icon-btn" style="padding:0 14px; font-size:16px;" onclick="speakCurrent()">🔊</button>
+    </div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" id="tab-flow" onclick="switchTab('flow')">🩺 MÜDAHALE</button>
+      <button class="tab-btn" id="tab-body" onclick="switchTab('body')">🧍 VÜCUT</button>
+      <button class="tab-btn" id="tab-sim" onclick="switchTab('sim')">🎯 EĞİTİM</button>
+      <button class="tab-btn" id="tab-muyak" onclick="switchTab('muyak')">📋 MUYAK (<span id="muyakCount">0</span>)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 7 ŞEMALIK MARCH & PAWS KARAR AĞACI
+// ==========================================
+const NODES = {
+  f1_start: {
+    phase: 1, schema: "ŞEKİL-1", role: "tim", section: "ATEŞ ALTINDA MÜDAHALE",
+    title: "Ateşe Karşılık Ver ve Gizlen",
+    body: "Öncelik ateş üstünlüğü ve emniyettir. Yaralı bilinçli mi?",
+    type: "yn", yes: "f1_bilincli", no: "f1_tasi",
+    logYes: "Yaralı bilinçli (Ateş altı)", logNo: "Yaralı bilinçsiz (Ateş altı)"
+  },
+  f1_bilincli: {
+    phase: 1, schema: "ŞEKİL-1", role: "tim", section: "ATEŞ ALTINDA MÜDAHALE",
+    title: "Kendi Kendine İlk Yardım",
+    body: "Yaralıyı gizlenmesi için yönlendir. Ateşe karşılık ver. Kendi kendine ilk yardım uygulamasını söyle.",
+    note: "Yaralının ikincil bir yara daha almamasına dikkat edin!",
+    type: "next", next: "f1_kanama"
+  },
+  f1_tasi: {
+    phase: 1, schema: "ŞEKİL-1", role: "tim", section: "ATEŞ ALTINDA MÜDAHALE",
+    title: "Yaralıyı Ateş Almayan Yere Taşı",
+    body: "Yaralıyı derhal ateş almayan, emniyetli bir sütre gerisine taşı.",
+    note: "Yaralının ikincil bir yara daha almamasına dikkat edin!",
+    type: "next", next: "f1_kanama"
+  },
+  f1_kanama: {
+    phase: 1, schema: "ŞEKİL-1", role: "tim", section: "AĞIR KANAMALAR",
+    title: "Yaşamı Tehdit Eden Kanama Var mı? (Turnike / Harp Bandajı)",
+    body: "Arteriyel (fışkıran) kanama, tam/parçalı ampute veya çokça kanlanmış üniforma var mı?",
+    alert: "Yaşamı tehdit eden kanama emareleri: Fışkıran kanama, ampute uzuv, yoğun kanlı üniforma.",
+    type: "yn", yes: "f1_turnike_uygula", no: "f1_muharebe_devam",
+    logYes: "Ateş altında ağır kanama tespit edildi", logNo: "Ateş altında ağır kanama yok"
+  },
+  f1_turnike_uygula: {
+    phase: 1, schema: "ŞEKİL-1", role: "tim", section: "AĞIR KANAMALAR",
+    title: "Turnike veya Harp Bandajı Uygula!",
+    body: "Uzuvda ise en yukarıdan ve sıkı bir şekilde elbise üzerinden turnike uygula!\nGövde üzerinde ise direkt bası yap, Harp bandajını uygula!",
+    type: "next", next: "f1_muharebe_devam",
+    logAction: "Ateş altında elbise üzerinden Turnike / Harp bandajı uygulandı"
+  },
+  f1_muharebe_devam: {
+    phase: 1, schema: "ŞEKİL-1", role: "tim", section: "ATEŞ ALTINDA MÜDAHALE",
+    title: "Yaralı Muharebeye Devam Edebilecek mi?",
+    body: "İlk müdahale sonrası yaralının muharebeye devam edip edemeyeceğini değerlendir.",
+    type: "yn", yes: "f1_tim_bilgi", no: "f2_triyaj",
+    logYes: "Yaralı muharebeye devam edebilir", logNo: "Yaralı emniyetli bölgeye taşınıyor"
+  },
+  f1_tim_bilgi: {
+    phase: 1, schema: "ŞEKİL-1", role: "tim", section: "BİLGİLENDİRME",
+    title: "Tim Komutanına / Personele Bilgi Verin",
+    body: "İlk müdahale sonrası devam edebilecek yaralıları Tim K./Personeline bildir. Emniyetli bölgeye geçildiğinde detaylı kontrole devam et.",
+    type: "next", next: "f2_triyaj"
+  },
+  f2_triyaj: {
+    phase: 2, schema: "ŞEKİL-2a", role: "tim", section: "EMNİYETLİ BÖLGE - TRİYAJ",
+    title: "Triyaj ve Silah/Teçhizattan Arındırma",
+    body: "Yaralıları aciliyete göre sıralandırın (Triyaj). Bilinç durumu kötüye doğru değişmiş yaralıları silah ve teçhizatlarından arındırın.",
+    type: "next", next: "f2_ekstremite",
+    logAction: "Emniyetli bölgeye geçildi, triyaj yapıldı"
+  },
+  f2_ekstremite: {
+    phase: 2, schema: "ŞEKİL-2a", role: "tim", section: "M - AĞIR KANAMALAR",
+    title: "Tedavi Edilmemiş Ekstremite Kanaması Var mı?",
+    body: "Kol ve bacaklarda kontrol altına alınmamış ağır kanama var mı?",
+    note: "Turnike yaranın 5-8 cm yukarısına uygulanır.",
+    type: "yn", yes: "f2_ekstremite_uygula", no: "f2_kavsak"
+  },
+  f2_ekstremite_uygula: {
+    phase: 2, schema: "ŞEKİL-2a", role: "tim", section: "M - AĞIR KANAMALAR",
+    title: "Uzuv Turnikesi Uygula!",
+    body: "Uzuvlar (Ekstremite) için tasarlanmış turnikeyi yaranın 5-8 cm yukarısına uygula ve saatini kaydet.",
+    type: "next", next: "f2_kavsak",
+    logAction: "Ekstremite turnikesi uygulandı (5-8 cm yukarı)"
+  },
+  f2_kavsak: {
+    phase: 2, schema: "ŞEKİL-2a", role: "uzman", section: "M - AĞIR KANAMALAR",
+    title: "Tedavi Edilmemiş Kavşak Kanaması Var mı?",
+    body: "Koltuk altı veya kasık bölgelerinde kanama var mı?",
+    note: "Kavşak bölgesi koltuk altı ve kasık bölgeleridir.",
+    type: "yn", yes: "f2_kavsak_uygula", no: "f2_karin"
+  },
+  f2_kavsak_uygula: {
+    phase: 2, schema: "ŞEKİL-2a", role: "uzman", section: "M - AĞIR KANAMALAR",
+    title: "Kavşak Turnikesi Uygula!",
+    body: "Kavşak bölgesi (koltuk altı/kasık) için tasarlanmış turnikeyi uygula.",
+    type: "next", next: "f2_karin",
+    logAction: "Kavşak turnikesi uygulandı"
+  },
+  f2_karin: {
+    phase: 2, schema: "ŞEKİL-2a", role: "uzman", section: "M - AĞIR KANAMALAR",
+    title: "Tedavi Edilmemiş Karın ve Pelvis Kanaması Var mı?",
+    body: "Karın veya pelvis bölgesinde ağır kanama şüphesi var mı?",
+    type: "yn", yes: "f2_karin_uygula", no: "f2_havayolu"
+  },
+  f2_karin_uygula: {
+    phase: 2, schema: "ŞEKİL-2a", role: "uzman", section: "M - AĞIR KANAMALAR",
+    title: "Combat Gauze ve Pelvis Sabitleyici Uygula!",
+    body: "1. Kanama durdurucu ajan veya Combat Gauze uygula.\n2. Pelvis sabitleyici uygula!",
+    type: "next", next: "f2_havayolu",
+    logAction: "Combat Gauze ve Pelvis sabitleyici uygulandı"
+  },
+  f2_havayolu: {
+    phase: 2, schema: "ŞEKİL-2a", role: "uzman", section: "A - HAVAYOLU AÇIKLIĞI",
+    title: "Hava Yolu Tıkanıklığı Var mı?",
+    body: "Yaralıda havayolu tıkanıklığı tespit edildi mi?",
+    note: "Tıkanıklık yoksa: Bilinçsizse kurtarma pozisyonuna al ve izle. Bilinçliyse yarı oturur/öne eğilme pozisyonuna getir. Solunum hızını gözlemle.",
+    type: "yn", yes: "f2_havayolu_mudahale", no: "f2_gogus"
+  },
+  f2_havayolu_mudahale: {
+    phase: 2, schema: "ŞEKİL-2a", role: "uzman", section: "A - HAVAYOLU AÇIKLIĞI",
+    title: "Havayolu Açıklığını Sağla",
+    body: "1. Baş-Çene (Chin lift / Jaw thrust) manevrası uygula.\n2. Nazal/Oral havayolu kanülü yerleştir (LMA, King L Tüp?).\n3. OLMUYORSA: Endotrakeal Entübasyon veya Cerrahi Krikotirotomi düşün!",
+    alert: "İleri havayolu müdahalesi gerekiyorsa zaman kaybetmeden uygula ve solunum hızını kontrol et.",
+    type: "next", next: "f2_gogus",
+    logAction: "Havayolu müdahalesi uygulandı"
+  },
+  f2_gogus: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "R - SOLUNUM KONTROLÜ",
+    title: "Göğüs Travması Var mı?",
+    body: "Göğüs duvarının eşit yükselişini ve inişini BAK-DİNLE-HİSSET ile kontrol et. Açık/kapalı göğüs travması var mı?",
+    type: "yn", yes: "f2_gogus_bandi", no: "f2_solunum_sikinti"
+  },
+  f2_gogus_bandi: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "R - SOLUNUM KONTROLÜ",
+    title: "Yapışkanlı Göğüs Bandı Uygula",
+    body: "Valfli veya Valfsiz yapışkanlı göğüs bandı (Chest Seal) uygula.",
+    type: "next", next: "f2_solunum_sikinti",
+    logAction: "Valfli/Valfsiz göğüs bandı uygulandı"
+  },
+  f2_solunum_sikinti: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "R - SOLUNUM KONTROLÜ",
+    title: "Solunum Sıkıntısı Var mı?",
+    body: "Yaralıda ilerleyici solunum sıkıntısı veya tansiyon pnömotoraks bulgusu var mı?",
+    type: "yn", yes: "f2_pnomotoraks", no: "f2_beyin"
+  },
+  f2_pnomotoraks: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "R - SOLUNUM KONTROLÜ",
+    title: "Pnömotoraks Düşün! İğne Dekompresyonu Uygula",
+    body: "2. ile 3. interkostal aralıktan (midklavikular hat) iğne dekompresyonu uygula.",
+    alert: "KRİTİK İŞLEM: Tansiyon pnömotoraksa karşı derhal iğne dekompresyonu yap ve solunumu tekrar değerlendir.",
+    type: "next", next: "f2_beyin",
+    logAction: "2.-3. interkostal aralıktan iğne dekompresyonu uygulandı"
+  },
+  f2_beyin: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "R - SOLUNUM & BİLİNÇ",
+    title: "Orta/Sert Hasarlı Beyin Yaralanması Şüphesi Var mı?",
+    body: "AVPU ölçeği, Glaskow Koma Skalası ve PERRLA'ya göre bilinç değerlendirmesini yapıp MUYAK'a kaydet.",
+    type: "yn", yes: "f2_beyin_o2", no: "f2_sivi_takviye"
+  },
+  f2_beyin_o2: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "R - SOLUNUM KONTROLÜ",
+    title: "Oksijen Desteği Sağla",
+    body: "Travmatik beyin yaralanması şüphesine karşı oksijen desteği sağla.",
+    type: "next", next: "f2_sivi_takviye",
+    logAction: "Beyin yaralanması şüphesi: Oksijen desteği sağlandı"
+  },
+  f2_sivi_takviye: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "C - DOLAŞIM KONTROLÜ",
+    title: "Sıvı Takviyesi Gerekli mi? (TXA Protokolü)",
+    body: "Sıvılar ve ilaçlar için öncelikli damar yolu (IV), değilse kemik içi (IO) erişim sağla. Ağır kanama/sıvı ihtiyacı var mı?",
+    type: "yn", yes: "f2_txa", no: "f2_sok"
+  },
+  f2_txa: {
+    phase: 2, schema: "ŞEKİL-2b", role: "uzman", section: "C - DOLAŞIM KONTROLÜ",
+    title: "1 gr TXA Başla!",
+    body: "Mümkün olan en kısa sürede Ringer Laktat / İzotonik NaCl (100/250/500 ml) içine 1 gr TXA koyarak vermeye başla!",
+    type: "next", next: "f2_sok",
+    logAction: "IV/IO erişim sağlandı, 1 gr TXA başlandı"
+  },
+  f2_sok: {
+    phase: 2, schema: "ŞEKİL-2c", role: "uzman", section: "C - DOLAŞIM KONTROLÜ DEVAMI",
+    title: "Hemorojik Şok Var mı?",
+    body: "Aktif kanama, değişen mental durum veya zayıf radiyal nabız (taşikardi/bradikardi/filiform) var mı?",
+    note: "HAYIR ise: Bilinci yerinde ve yutabiliyorsa postoperatif (oral) sıvılar ver. Sıvı takviyesi ve hipotermi önlemesi eş zamanlı yapılır.",
+    type: "yn", yes: "f2_sok_sivi", no: "f2_turnike_degis"
+  },
+  f2_sok_sivi: {
+    phase: 2, schema: "ŞEKİL-2c", role: "uzman", section: "C - HEMOROJİK ŞOK",
+    title: "Kesin Sıvı Takviyesine Başla!",
+    body: "Tercih edilen erişim (IV/IO) ile:\n1. Laktatlı Ringer 500 ml\n2. NaCl SF 500 ml\n\nHedef: Dolgun radiyal nabız, mental durumun iyileşmesi, SKB 90 ve üzeri.",
+    alert: "UYARI: KİBAS durumuna karşı sıvı vermemeyi DÜŞÜN!",
+    type: "next", next: "f2_turnike_degis",
+    logAction: "Hemorojik şok: 500 ml Ringer Laktat / SF başlandı"
+  },
+  f2_turnike_degis: {
+    phase: 2, schema: "ŞEKİL-2c", role: "uzman", section: "C - KANAMA YENİDEN DEĞERLENDİRME",
+    title: "Turnike Değiştirmeyi Düşün?",
+    body: "Kanama kontrolünü tekrar kıymetlendir. Turnike değiştirme şartları sağlanıyor mu?",
+    alert: "DEĞİŞTİRME KRİTERLERİ:\n1. Yaralı şokta değilse\n2. Ampute yaralanma yoksa\n3. Yara kanama için izlenebiliyorsa.\nAKSİ HALLERDE DEĞİŞTİRMEYİ DÜŞÜNME!",
+    type: "yn", yes: "f2_turnike_degis_uygula", no: "f2_kanama_kontrol"
+  },
+  f2_turnike_degis_uygula: {
+    phase: 2, schema: "ŞEKİL-2c", role: "uzman", section: "C - TURNİKE DEĞİŞİMİ",
+    title: "İkinci Turnike ile Değiştir",
+    body: "Kanama başka bir yolla kontrol edilebiliyorsa, ilk uygulanan turnikeyi kaldırmadan yaraya en yakın yerden ikinci bir turnike uygula ve ilkini kaldır.",
+    type: "next", next: "f2_kanama_kontrol",
+    logAction: "Turnike prosedüre uygun değiştirildi"
+  },
+  f2_kanama_kontrol: {
+    phase: 2, schema: "ŞEKİL-2c", role: "uzman", section: "C - KANAMA KONTROLÜ",
+    title: "Kanama Kontrol Altına Alındı mı?",
+    body: "Tüm kanama odakları tamamen durdu mu?",
+    type: "yn", yes: "f2_kafa_hipotermi", no: "f2_pansuman_guclendir"
+  },
+  f2_pansuman_guclendir: {
+    phase: 2, schema: "ŞEKİL-2c", role: "uzman", section: "C - KANAMA KONTROLÜ",
+    title: "Pansumanları Güçlendir / Değiştir",
+    body: "Kanama durdurucu pansumanları güçlendir veya değiştir, gerekirse sabitle.",
+    type: "next", next: "f2_kafa_hipotermi",
+    logAction: "Kanama durdurucu pansumanlar güçlendirildi"
+  },
+  f2_kafa_hipotermi: {
+    phase: 2, schema: "ŞEKİL-2ç", role: "tim", section: "H - KAFA YARALANMASI / HİPOTERMİ",
+    title: "Kafa Yaralanması ve Hipotermi Önlemleri",
+    body: "KAFA: AVPU, GKS, PERRLA uygula, MUYAK'a kaydet. Kapiller geri dolum >2 sn ve SpO2 <90 ise O2 düşün. SKB 90-140 ise ağrı kesici düşün.\n\nHİPOTERMİ: Islak elbiseleri çıkar ve kuru tut. Alüminyum/Termal battaniye veya panço kullan. IV sıvıları ılık/vücut ısısında tut.",
+    type: "next", next: "f2_agri",
+    logAction: "Hipotermi önlemleri (termal battaniye) ve nörolojik kontrol yapıldı"
+  },
+  f2_agri: {
+    phase: 2, schema: "ŞEKİL-2ç", role: "uzman", section: "P - AĞRI KONTROLÜ",
+    title: "Yaralı Muharebeye Devam Edecek mi?",
+    body: "Ağrı kesici protokolü için yaralının muharebeye devam durumunu seç.",
+    type: "yn", yes: "f2_agri_hafif", no: "f2_agri_devam_etmez"
+  },
+  f2_agri_hafif: {
+    phase: 2, schema: "ŞEKİL-2ç", role: "uzman", section: "P - AĞRI KONTROLÜ",
+    title: "Hafif-Orta Ağrı Protokolü",
+    body: "• Parasetamol / Naproksen Sodyum\n• Meloksikam 15 mg düşün!",
+    type: "next", next: "f2_antibiyotik",
+    logAction: "Ağrı kontrolü: Parasetamol / Meloksikam 15 mg"
+  },
+  f2_agri_devam_etmez: {
+    phase: 2, schema: "ŞEKİL-2ç", role: "uzman", section: "P - AĞRI KONTROLÜ",
+    title: "Teçhizattan Arındır ve İzle",
+    body: "1. Yaralıyı teçhizatından arındır ve mental durumunu MUYAK'a kaydet.\n2. Ağrı kontrolü ve yaralının tepkilerini yeniden gözden geçir.",
+    type: "next", next: "f2_antibiyotik",
+    logAction: "Yaralı teçhizattan arındırıldı, mental durum kaydedildi"
+  },
+  f2_antibiyotik: {
+    phase: 2, schema: "ŞEKİL-2ç", role: "uzman", section: "A - ANTİBİYOTİK VERİLMESİ",
+    title: "Yaralı Yutabiliyor mu?",
+    body: "Açık yaralarda enfeksiyonu önlemek için antibiyotik seçimi:",
+    type: "yn", yes: "f2_ab_oral", no: "f2_ab_iv"
+  },
+  f2_ab_oral: {
+    phase: 2, schema: "ŞEKİL-2ç", role: "uzman", section: "A - ANTİBİYOTİK",
+    title: "Moksifloksasin 400 mg Tablet",
+    body: "Oral yoldan Moksifloksasin 400 mg tablet ver.",
+    type: "next", next: "f2_yara_yanik",
+    logAction: "Antibiyotik: Moksifloksasin 400 mg tablet verildi"
+  },
+  f2_ab_iv: {
+    phase: 2, schema: "ŞEKİL-2ç", role: "uzman", section: "A - ANTİBİYOTİK",
+    title: "Ertapenem 1 gr veya Sefotetan 2 gr IV/IM",
+    body: "Yutamıyorsa:\n• Ertapenem 1 gr IV/IM veya\n• Sefotetan 2 gr IV/IM Ampul uygula.",
+    type: "next", next: "f2_yara_yanik",
+    logAction: "Antibiyotik: Ertapenem 1 gr / Sefotetan 2 gr IV/IM verildi"
+  },
+  f2_yara_yanik: {
+    phase: 2, schema: "ŞEKİL-2d", role: "uzman", section: "W - YARALARIN BAKIMI",
+    title: "Yanıklar ve Kalp-Akciğer Canlandırması (KAC)",
+    body: "• Yanıkları gözden geçir ve ört. Tüm vücut yüzeyindeki yara/yanık oranını tahmin et ve MUYAK'a işle.\n• Yüz ve üst solunum yolu yanıklarında cerrahi krikotirotomi için hazırlık yap.",
+    alert: "UNUTMA! Solunum ve nabzın olmaması, KAC'den önce İKİ TARAFLI GÖĞÜS İĞNE DEKOMPRESYONUNU gerektirebilir!",
+    type: "next", next: "f2_sabitleme",
+    logAction: "Yanık/yara bakımı ve değerlendirmesi yapıldı"
+  },
+  f2_sabitleme: {
+    phase: 2, schema: "ŞEKİL-2d", role: "uzman", section: "S - SABİTLEME & İZLEME",
+    title: "Göz, Kırık Sabitleme ve MUYAK Kaydı",
+    body: "• Göz yaralanmalarında sert koruyucu örtü uygula (Moksifloksasin 400 mg tb ver, gözü yıkamayı düşün).\n• Açık kırıkları sabitle. Kavşak turnikesi veya pelvis sabitleyiciyi kontrol et.\n• Pulse oksimetre tak, hayati bulguları izle ve MUYAK'a kaydet.",
+    type: "next", next: "f3_devir",
+    logAction: "Sabitleme ve pulse oksimetre izlemi başlatıldı"
+  },
+  f3_devir: {
+    phase: 3, schema: "ŞEKİL-3", role: "tim", section: "TAHLİYE ESNASINDA MÜDAHALE",
+    title: "MUYAK Raporu ile Devir-Teslim",
+    body: "Yaralıyı yapılan işlemler, yara mekanizması, semptomlar ve tedavileri içeren MUYAK raporu ile tahliye ekiplerine teslim et.\n• Ağır kanama müdahalelerini ve açık havayolunu gözlemle (Gerekirse ileri havayolu düşün).",
+    type: "next", next: "f3_o2",
+    logAction: "Tahliye fazına geçildi, MUYAK devir hazır"
+  },
+  f3_o2: {
+    phase: 3, schema: "ŞEKİL-3", role: "uzman", section: "TAHLİYE - SOLUNUM KONTROLÜ",
+    title: "Oksijen (O2) Verme Kriterleri",
+    body: "Aşağıdaki durumlardan biri varsa O2 ver:\n• O2 doyumu (satürasyon) düşükse\n• Yaralı bilinçsizse\n• Travmatik beyin yaralanması varsa\n• Yaralı şoktaysa\n• Rakım yüksek yerde ise",
+    type: "next", next: "f3_acil"
+  },
+  f3_acil: {
+    phase: 3, schema: "ŞEKİL-3", role: "uzman", section: "TAHLİYE - KAFA / HİPOTERMİ",
+    title: "Yaklaşan Acil Bir Durum Var mı?",
+    body: "1. Bilinç seviyesinin düşmesi\n2. Pupilla dilatasyonu\n3. SKB'nin 90 mmHg altında olması\n4. Hipotermi bulguları",
+    type: "yn", yes: "f3_acil_mudahale", no: "f3_hipotermi"
+  },
+  f3_acil_mudahale: {
+    phase: 3, schema: "ŞEKİL-3", role: "uzman", section: "TAHLİYE - ACİL MÜDAHALE",
+    title: "Başı 30° Yükselt ve Oksijene Devam Et!",
+    body: "1. Başı 30 derece yükselt.\n2. Yaralıya oksijen ver / vermeye devam et.",
+    alert: "Acil durum protokolü aktif! Üst sağlık merkezine acil bilgi geç.",
+    type: "next", next: "f3_hipotermi",
+    logAction: "Tahliyede acil durum: Baş 30 derece yükseltildi, O2 devam"
+  },
+  f3_hipotermi: {
+    phase: 3, schema: "ŞEKİL-3", role: "tim", section: "TAHLİYE - HİPOTERMİ",
+    title: "Hipotermi Kontrolü ve Isıtma",
+    body: "Isıtmak için: Uyku tulumu, panço, vücut çantası ve alüminyum/termal battaniye yerleştirin.\n\nTahliye protokolü tamamlandı. MUYAK sekmesinden raporu kopyalayabilirsin.",
+    type: "end",
+    logAction: "Tahliye hipotermi önlemleri tamamlandı"
+  }
+};
+
+// ==========================================
+// EĞİTİM SİMÜLATÖRÜ SENARYOLARI (5 VAKA)
+// ==========================================
+const SIM_CASES = [
+  {
+    title: "Vaka 1: Turnike Değiştirme Kararı (ŞEKİL-2c)",
+    desc: "Ateş altında sağ bacağına elbise üzerinden turnike uygulanan yaralı emniyetli bölgeye alındı. Yaralıda hemorojik şok bulguları (zayıf radiyal nabız, bulanık bilinç) mevcut. Turnikeyi gevşetip değiştirmeli misin?",
+    opts: [
+      "Evet, hemen ilk turnikeyi açıp yaraya 5 cm yakından yenisini takarım.",
+      "Hayır, yaralı şokta olduğu için turnikeyi değiştirmeyi DÜŞÜNME!",
+      "Evet, sadece 2 saat geçtiyse değiştiririm."
+    ],
+    ans: 1,
+    info: "ŞEKİL-2c Kuralı: Yaralı şokta değilse, ampute yoksa ve yara izlenebiliyorsa değiştirilebilir. Aksi hallerde değiştirmeyi DÜŞÜNME!"
+  },
+  {
+    title: "Vaka 2: Yutamayan Yaralıda Antibiyotik (ŞEKİL-2ç)",
+    desc: "Emniyetli bölgede açık kırık ve şarapnel yarası olan yaralının bilinci kapalı ve yutma refleksi yok. Hangi antibiyotik protokolünü uygularsın?",
+    opts: [
+      "Moksifloksasin 400 mg tablet ağızdan veririm.",
+      "Ertapenem 1 gr IV/IM veya Sefotetan 2 gr IV/IM Ampul uygularım.",
+      "Antibiyotik vermeden sadece pansuman yaparım."
+    ],
+    ans: 1,
+    info: "ŞEKİL-2ç Kuralı: Yutabiliyorsa Moksifloksasin 400 mg tablet; yutamıyorsa Ertapenem 1 gr veya Sefotetan 2 gr IV/IM ampul uygulanır."
+  },
+  {
+    title: "Vaka 3: KAC Öncesi Kritik Adım (ŞEKİL-2d)",
+    desc: "Göğüs travması şüphesi olan yaralıda emniyetli bölgede solunum ve nabız alınamıyor. Kalp-Akciğer Canlandırması (KAC) öncesi neyi unutmamalısın?",
+    opts: [
+      "KAC'den önce iki taraflı göğüs iğne dekompresyonunu düşünmek.",
+      "Önce 1000 ml soğuk serum takmak.",
+      "Önce ağrı kesici yapmak."
+    ],
+    ans: 0,
+    info: "ŞEKİL-2d Kuralı: Solunum ve nabzın olmaması, KAC'den önce iki taraflı göğüs iğne dekompresyonunu gerektirebilir!"
+  },
+  {
+    title: "Vaka 4: Tahliyede Kafa Yaralanması (ŞEKİL-3)",
+    desc: "Tahliye esnasında kafa travmalı yaralının bilinç seviyesi düşmeye başladı ve pupilla dilatasyonu gelişti. İlk yapacağın müdahale nedir?",
+    opts: [
+      "Yaralıyı düz yatırıp bacaklarını kaldırırım.",
+      "Başı 30 derece yükseltir ve oksijen vermeye devam ederim.",
+      "Sadece termal battaniye örterim."
+    ],
+    ans: 1,
+    info: "ŞEKİL-3 Kuralı: Yaklaşan acil durumda (bilinç düşüşü, pupilla dilatasyonu, SKB <90) başı 30 derece yükselt ve oksijen ver/vermeye devam et."
+  },
+  {
+    title: "Vaka 5: Hemorojik Şok ve TXA (ŞEKİL-2b)",
+    desc: "Ağır kanamalı yaralıda IV erişim sağlandı. TXA (Traneksamik Asit) uygulamasını nasıl yaparsın?",
+    opts: [
+      "100/250/500 ml Ringer Laktat veya İzotonik NaCl içine 1 gr TXA koyarak en kısa sürede başlarım.",
+      "Sadece ağızdan su veririm.",
+      "TXA'yı tahliye merkezine bırakırım."
+    ],
+    ans: 0,
+    info: "ŞEKİL-2b Kuralı: Mümkün olan en kısa sürede 100/250/500 ml Ringer Laktat veya İzotonik NaCl içine 1 gr TXA koyarak vermeye başla."
+  }
+];
+
+// ==========================================
+// DURUM, WAKE LOCK & SES MOTORU
+// ==========================================
+let currentId = "f1_start";
+let historyStack = [];
+let muyakLogs = [];
+let ttsEnabled = true;
+let autoListen = false;
+let recognition = null;
+let isListening = false;
+let audioCtx = null;
+let wakeLock = null;
+let wakeLockEnabled = true;
+
+// Body Map state
+let activeBodyTool = { name: "Turnike", color: "#e53935" };
+let bodyMarkers = [];
+
+// Simulator state
+let simIndex = 0;
+let simScore = 0;
+let simAnswered = 0;
+
+function startApp() {
+  document.getElementById("splash").style.opacity = "0";
+  setTimeout(() => document.getElementById("splash").style.display = "none", 400);
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  requestWakeLock();
+  initSpeechRecognition();
+  renderNode(currentId, true);
+  renderSim();
+}
+
+// --- WAKE LOCK ---
+async function requestWakeLock() {
+  if (!('wakeLock' in navigator) || !wakeLockEnabled) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    document.getElementById("wakeBtn").classList.add("active");
+  } catch (e) {
+    document.getElementById("wakeBtn").classList.remove("active");
+  }
+}
+
+async function toggleWakeLock() {
+  wakeLockEnabled = !wakeLockEnabled;
+  if (wakeLockEnabled) {
+    await requestWakeLock();
+  } else if (wakeLock) {
+    await wakeLock.release();
+    wakeLock = null;
+    document.getElementById("wakeBtn").classList.remove("active");
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && wakeLockEnabled) requestWakeLock();
+});
+
+// --- SES MOTORU ---
+function playBeep() {
+  if (!ttsEnabled || !audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.18);
+  } catch(e) {}
+}
+
+function speak(text, isAlert = false) {
+  if (!ttsEnabled || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  if (isAlert) playBeep();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "tr-TR";
+  u.rate = 1.05;
+  u.onend = () => { if (autoListen && !isListening) startListening(); };
+  window.speechSynthesis.speak(u);
+}
+
+function speakCurrent() {
+  const n = NODES[currentId];
+  let txt = n.title + ". " + n.body.replace(/\n/g, " ");
+  if (n.type === "yn") txt += " Evet veya Hayır deyin.";
+  speak(txt, !!n.alert);
+}
+
+function renderNode(id, shouldSpeak = true) {
+  currentId = id;
+  const n = NODES[id];
+  [1,2,3].forEach(p => document.getElementById("ph" + p).classList.toggle("active", n.phase === p));
+
+  const rb = document.getElementById("roleBadge");
+  if (n.role === "tim") { rb.className = "badge badge-tim"; rb.textContent = "MYSM Tüm Tim Personeli"; }
+  else { rb.className = "badge badge-uzman"; rb.textContent = "MYSM Muh. Sıhhiye Uzmanı"; }
+
+  document.getElementById("schemaTag").textContent = n.schema;
+  document.getElementById("cardSection").textContent = n.section;
+  document.getElementById("cardTitle").textContent = n.title;
+  document.getElementById("cardBody").textContent = n.body;
+
+  const alertEl = document.getElementById("cardAlert");
+  if (n.alert) { alertEl.style.display = "block"; alertEl.textContent = "⚠️ " + n.alert; }
+  else alertEl.style.display = "none";
+
+  const noteEl = document.getElementById("cardNote");
+  if (n.note) { noteEl.style.display = "block"; noteEl.textContent = "ℹ️ " + n.note; }
+  else noteEl.style.display = "none";
+
+  const grid = document.getElementById("btnGrid");
+  grid.innerHTML = "";
+  if (n.type === "yn") {
+    grid.innerHTML = `<button class="act-btn btn-yes" onclick="chooseYN(true)">EVET</button><button class="act-btn btn-no" onclick="chooseYN(false)">HAYIR</button>`;
+  } else if (n.type === "next") {
+    grid.innerHTML = `<button class="act-btn btn-next btn-full" onclick="goNext()">DEVAM ET →</button>`;
+  } else {
+    grid.innerHTML = `<button class="act-btn btn-next btn-full" onclick="switchTab('muyak')">📋 MUYAK RAPORUNU AÇ</button>`;
+  }
+
+  if (n.logAction) addMuyak(n.logAction);
+  if (shouldSpeak) speakCurrent();
+}
+
+function chooseYN(isYes) {
+  const n = NODES[currentId];
+  historyStack.push(currentId);
+  if (isYes && n.logYes) addMuyak(n.logYes);
+  if (!isYes && n.logNo) addMuyak(n.logNo);
+  renderNode(isYes ? n.yes : n.no, true);
+}
+function goNext() {
+  const n = NODES[currentId];
+  if (!n.next) return;
+  historyStack.push(currentId);
+  renderNode(n.next, true);
+}
+function goBack() { if (historyStack.length > 0) renderNode(historyStack.pop(), true); }
+function jumpPhase(targetId) { historyStack.push(currentId); switchTab('flow'); renderNode(targetId, true); }
+
+function resetCase() {
+  historyStack = []; muyakLogs = [];
+  clearBodyMarkers();
+  document.getElementById("v-nabiz").value = "";
+  document.getElementById("v-spo2").value = "";
+  document.getElementById("v-skb").value = "";
+  renderMuyak(); switchTab('flow'); renderNode("f1_start", true);
+}
+
+// ==========================================
+// VÜCUT HARİTASI
+// ==========================================
+function selectBodyTool(name, color, el) {
+  activeBodyTool = { name, color };
+  document.querySelectorAll(".tool-chip").forEach(c => c.classList.remove("active"));
+  el.classList.add("active");
+}
+
+function markBody(e) {
+  const svg = document.getElementById("bodySvg");
+  const rect = svg.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 200;
+  const y = ((e.clientY - rect.top) / rect.height) * 420;
+  const zone = e.target.getAttribute("data-zone") || "Gövde/Genel";
+  const time = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+  bodyMarkers.push({ x, y, zone, tool: activeBodyTool.name, color: activeBodyTool.color, time });
+  renderBodyMarkers();
+  addMuyak(`VÜCUT HARİTASI: ${zone} -> ${activeBodyTool.name}`);
+  speak(`${zone} bölgesine ${activeBodyTool.name} işaretlendi.`);
+}
+
+function renderBodyMarkers() {
+  const g = document.getElementById("bodyMarkers");
+  g.innerHTML = bodyMarkers.map(m => `
+    <circle cx="${m.x}" cy="${m.y}" r="8" fill="${m.color}" stroke="#fff" stroke-width="2"/>
+  `).join("");
+  document.getElementById("markerSummary").innerHTML = bodyMarkers.map(m => `
+    <div class="muyak-item" style="border-left-color:${m.color}">
+      <span class="muyak-time">[${m.time}]</span> <b>${m.zone}</b> — ${m.tool}
+    </div>
+  `).join("");
+}
+
+function clearBodyMarkers() {
+  bodyMarkers = [];
+  renderBodyMarkers();
+}
+
+// ==========================================
+// EĞİTİM SİMÜLATÖRÜ
+// ==========================================
+function renderSim() {
+  const c = SIM_CASES[simIndex];
+  document.getElementById("simScoreTag").textContent = `Skor: ${simScore} / ${simAnswered}`;
+  document.getElementById("simTitle").textContent = c.title;
+  document.getElementById("simDesc").textContent = c.desc;
+  document.getElementById("simFeedback").style.display = "none";
+  document.getElementById("simNextBtn").style.display = "none";
+
+  document.getElementById("simOptions").innerHTML = c.opts.map((o, i) => `
+    <button class="sim-opt" onclick="answerSim(${i}, this)">${o}</button>
+  `).join("");
+}
+
+function answerSim(idx, btn) {
+  const c = SIM_CASES[simIndex];
+  const btns = document.querySelectorAll(".sim-opt");
+  btns.forEach(b => b.disabled = true);
+  simAnswered++;
+  if (idx === c.ans) {
+    btn.classList.add("correct");
+    simScore++;
+    speak("Doğru cevap. " + c.info);
+  } else {
+    btn.classList.add("wrong");
+    btns[c.ans].classList.add("correct");
+    speak("Yanlış cevap. " + c.info, true);
+  }
+  document.getElementById("simScoreTag").textContent = `Skor: ${simScore} / ${simAnswered}`;
+  const fb = document.getElementById("simFeedback");
+  fb.style.display = "block";
+  fb.textContent = "📌 " + c.info;
+  document.getElementById("simNextBtn").style.display = "block";
+}
+
+function nextSim() {
+  simIndex = (simIndex + 1) % SIM_CASES.length;
+  renderSim();
+}
+
+// ==========================================
+// SESLİ KOMUT VE ÇEVRİMDIŞI SORU-CEVAP (STT)
+// ==========================================
+function initSpeechRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById("voiceStatus").textContent = "Tarayıcı sesli komutu desteklemiyor.";
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = "tr-TR";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById("pttBtn").classList.add("listening");
+    document.getElementById("voiceStatus").textContent = "Dinleniyor... Konuşun";
+  };
+  recognition.onend = () => {
+    isListening = false;
+    document.getElementById("pttBtn").classList.remove("listening");
+  };
+  recognition.onerror = () => {
+    isListening = false;
+    document.getElementById("pttBtn").classList.remove("listening");
+    document.getElementById("voiceStatus").textContent = "Mikrofon hazır. Tekrar dokun.";
+  };
+  recognition.onresult = (e) => {
+    const cmd = e.results[0][0].transcript.toLowerCase().trim();
+    document.getElementById("voiceStatus").textContent = `Algılanan: "${cmd}"`;
+    handleVoiceCommand(cmd);
+  };
+}
+
+function startListening() {
+  if (!recognition) return;
+  window.speechSynthesis.cancel();
+  try { recognition.start(); } catch(e) {}
+}
+
+function handleVoiceCommand(cmd) {
+  const n = NODES[currentId];
+  if (cmd.includes("evet") || cmd.includes("var")) { if (n.type === "yn") { chooseYN(true); return; } }
+  if (cmd.includes("hayır") || cmd.includes("yok")) { if (n.type === "yn") { chooseYN(false); return; } }
+  if (cmd.includes("devam") || cmd.includes("ileri") || cmd.includes("tamam")) { if (n.type === "next") { goNext(); return; } }
+  if (cmd.includes("geri") || cmd.includes("önceki")) { goBack(); return; }
+  if (cmd.includes("tekrar") || cmd.includes("oku")) { speakCurrent(); return; }
+
+  const numMatch = cmd.match(/\d+/);
+  if (numMatch) {
+    const val = numMatch[0];
+    if (cmd.includes("nabız")) { document.getElementById("v-nabiz").value = val; logVital("Nabız", val); showQA(`MUYAK Kaydı: Nabız ${val}.`); return; }
+    if (cmd.includes("satürasyon") || cmd.includes("spo2")) { document.getElementById("v-spo2").value = val; logVital("SpO2", val + "%"); showQA(`MUYAK Kaydı: SpO2 %${val}.`); return; }
+    if (cmd.includes("tansiyon") || cmd.includes("skb")) { document.getElementById("v-skb").value = val; logVital("SKB", val + " mmHg"); showQA(`MUYAK Kaydı: SKB ${val} mmHg.`); return; }
+  }
+
+  if (cmd.includes("txa") || cmd.includes("kanama ilacı")) {
+    showQA("TXA Dozu: 100, 250 veya 500 ml Ringer Laktat veya İzotonik NaCl içine 1 gram TXA koyarak en kısa sürede verin.");
+  } else if (cmd.includes("antibiyotik")) {
+    showQA("Antibiyotik: Yutabiliyorsa Moksifloksasin 400 miligram tablet. Yutamıyorsa Ertapenem 1 gram veya Sefotetan 2 gram IV veya IM ampul.");
+  } else if (cmd.includes("ağrı")) {
+    showQA("Ağrı Kontrolü: SKB 90-140 arasındaysa verin. Muharebeye devam edecekse Parasetamol, Naproksen Sodyum veya Meloksikam 15 miligram düşünün.");
+  } else if (cmd.includes("turnike") && cmd.includes("değiş")) {
+    showQA("Turnike Değiştirme: Yaralı şokta değilse, ampute yoksa ve yara izlenebiliyorsa değiştirilebilir. Aksi halde değiştirmeyi düşünme!", true);
+  } else if (cmd.includes("oksijen")) {
+    showQA("Oksijen: Satürasyon düşükse, yaralı bilinçsizse, beyin yaralanması varsa, şoktaysa veya yüksek rakımdaysa verin.");
+  } else if (cmd.includes("pnömotoraks") || cmd.includes("iğne")) {
+    showQA("İğne Dekompresyonu: 2. ile 3. interkostal aralıktan uygulanır. KAC öncesi iki taraflı iğne dekompresyonu gerekebilir.", true);
+  } else {
+    showQA("Komut anlaşılamadı. Evet, Hayır, Devam, Geri veya TXA, antibiyotik, oksijen gibi kelimeler kullanın.");
+  }
+}
+
+function showQA(text, isAlert = false) {
+  const b = document.getElementById("qaBanner");
+  b.style.display = "block";
+  b.textContent = "🤖 MEDAS: " + text;
+  speak(text, isAlert);
+  setTimeout(() => { b.style.display = "none"; }, 9000);
+}
+
+// ==========================================
+// DİJİTAL MUYAK & SEKME YÖNETİMİ
+// ==========================================
+function addMuyak(text) {
+  const time = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  muyakLogs.unshift({ time, text });
+  renderMuyak();
+}
+function logVital(label, val) { if (val) addMuyak(`VİTAL - ${label}: ${val}`); }
+
+function renderMuyak() {
+  document.getElementById("muyakCount").textContent = muyakLogs.length;
+  const list = document.getElementById("muyakList");
+  if (muyakLogs.length === 0) {
+    list.innerHTML = `<p style="color:var(--muted);font-size:13px;">Henüz kayıt yok. Müdahale ve vücut işaretlemeleri otomatik işlenir.</p>`;
+    return;
+  }
+  list.innerHTML = muyakLogs.map(m => `<div class="muyak-item"><div class="muyak-time">⏱️ ${m.time}</div><div>${m.text}</div></div>`).join("");
+}
+
+function copyMuyak() {
+  const vN = document.getElementById("v-nabiz").value || "-";
+  const vS = document.getElementById("v-spo2").value || "-";
+  const vB = document.getElementById("v-skb").value || "-";
+  let report = `=== MEDAS DİJİTAL MUYAK RAPORU ===\nVİTALLER: Nabız: ${vN} | SpO2: %${vS} | SKB: ${vB} mmHg\n\nİŞLEM GEÇMİŞİ:\n`;
+  muyakLogs.slice().reverse().forEach(m => report += `[${m.time}] ${m.text}\n`);
+  navigator.clipboard?.writeText(report);
+  alert("MUYAK Raporu panoya kopyalandı!");
+}
+
+function toggleTTS() {
+  ttsEnabled = !ttsEnabled;
+  const btn = document.getElementById("ttsToggle");
+  btn.classList.toggle("active", ttsEnabled);
+  btn.textContent = ttsEnabled ? "🔊" : "🔇";
+  if (!ttsEnabled) window.speechSynthesis.cancel();
+}
+function toggleAutoListen() {
+  autoListen = !autoListen;
+  document.getElementById("autoListenToggle").classList.toggle("active", autoListen);
+}
+
+function switchTab(tab) {
+  ["flow", "body", "sim", "muyak", "settings"].forEach(t => {
+    document.getElementById("view-" + t).classList.toggle("active", t === tab);
+    const tb = document.getElementById("tab-" + t);
+    if (tb) tb.classList.toggle("active", t === tab);
+  });
+  document.getElementById("phaseBar").style.display = (tab === "flow") ? "grid" : "none";
+}
+
+function saveApiKey() {
+  localStorage.setItem("medas_gemini_key", document.getElementById("apiKeyInput").value.trim());
+  alert("API anahtarı yerel hafızaya kaydedildi.");
+}
+</script>
+</body>
+</html>
