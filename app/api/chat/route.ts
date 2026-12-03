@@ -2,13 +2,22 @@ import {NextResponse} from 'next/server';
 export const maxDuration=60;
 export async function POST(req:Request){
 const key=process.env.GEMINI_API_KEY?.trim();
-if(!key)return NextResponse.json({error:'AI bağlantısı yapılandırılmamış.'},{status:503});
+if(!key&&!process.env.GROQ_API_KEY)return NextResponse.json({error:'AI bağlantısı yapılandırılmamış.'},{status:503});
 try{
 const raw=await req.text();if(raw.length>18000)return NextResponse.json({error:'Mesaj çok uzun.'},{status:400});
 const body=JSON.parse(raw);
 if(!Array.isArray(body.messages)||!body.messages.length||body.messages.length>12)return NextResponse.json({error:'Geçersiz mesaj.'},{status:400});
 const messages=body.messages as {role:string,text:string}[];
 if(messages.some(m=>!m||!['user','model'].includes(m.role)||typeof m.text!=='string'||m.text.length>2000)||messages.at(-1)?.role!=='user')return NextResponse.json({error:'Geçersiz mesaj.'},{status:400});
+const groq=process.env.GROQ_API_KEY?.trim();
+if(groq){
+try{
+const gr=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+groq,'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({model:'llama-3.3-70b-versatile',messages:[{role:'system',content:'Sen MEDAS AI, Türkçe sağlık eğitimi asistanısın. Genel bilgi ver, tanı koyma, kişisel reçete veya doz önerme. Acil durumda 112 öner. Kaynak uydurma, canlı kaynak taraması yapmadığını belirt. Kişisel hasta veya gizli askerî bilgi isteme.'},...messages.map(m=>({role:m.role==='model'?'assistant':'user',content:m.text}))],max_tokens:1200,temperature:0.4})});
+if(gr.ok){const gd=await gr.json();const answer=gd.choices?.[0]?.message?.content;if(typeof answer==='string'&&answer.trim())return NextResponse.json({answer});}
+console.warn('Groq generation status',gr.status);
+}catch(e){console.warn('Groq request failed',e instanceof Error?e.name:'unknown');}
+}
+if(!key)return NextResponse.json({error:'Groq şu anda yanıt veremiyor.'},{status:503});
 const list=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',{headers:{'x-goog-api-key':key},signal:AbortSignal.timeout(8000),cache:'no-store'});
 if(!list.ok){console.warn('Gemini catalog status',list.status);return NextResponse.json({error:'Gemini model listesi hatası ('+list.status+').'},{status:503});}
 const catalog=await list.json();
@@ -16,7 +25,7 @@ const models=(catalog.models||[]) as {name:string,supportedGenerationMethods?:st
 const eligible=models.filter(m=>/^models\/gemini-[\d.]+-flash(?:-lite)?(?:-preview(?:-[\w-]+)?)?$/.test(m.name)&&m.supportedGenerationMethods?.includes('generateContent')).sort((a,b)=>Number(a.name.includes('preview'))-Number(b.name.includes('preview'))||Number(a.name.includes('lite'))-Number(b.name.includes('lite'))||b.name.localeCompare(a.name,undefined,{numeric:true}));
 if(!eligible.length)return NextResponse.json({error:'Uygun Gemini Flash modeli bulunamadı.'},{status:503});
 let r:Response|undefined;
-for(const model of eligible.slice(0,4)){
+for(const model of eligible.slice(0,3)){
 r=await fetch('https://generativelanguage.googleapis.com/v1beta/'+model.name+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(9000),body:JSON.stringify({systemInstruction:{parts:[{text:'Sen MEDAS AI, Türkçe konuşan genel sağlık eğitimi asistanısın. Açık ve anlaşılır yanıt ver. Tanı koyma, kişisel reçete veya doz önerme. Acil tehlikede 112 öner. Belirsizlikleri belirt. Gerçek hasta veya gizli askerî bilgi isteme. Kaynak uydurma; canlı kaynak taraması yapmadığını belirt. Gerektiğinde sağlık uzmanına yönlendir.'}]},contents:messages.map(m=>({role:m.role,parts:[{text:m.text}]})),generationConfig:{maxOutputTokens:1600,temperature:0.4}})});
 if(r.ok)break;
 console.warn('Gemini generation status',model.name,r.status);
