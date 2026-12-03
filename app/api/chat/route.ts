@@ -12,9 +12,18 @@ if(messages.some(m=>!m||!['user','model'].includes(m.role)||typeof m.text!=='str
 const groq=process.env.GROQ_API_KEY?.trim();
 if(groq){
 try{
-const gr=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+groq,'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({model:'llama-3.3-70b-versatile',messages:[{role:'system',content:'Sen MEDAS AI, Türkçe sağlık eğitimi asistanısın. Genel bilgi ver, tanı koyma, kişisel reçete veya doz önerme. Acil durumda 112 öner. Kaynak uydurma, canlı kaynak taraması yapmadığını belirt. Kişisel hasta veya gizli askerî bilgi isteme.'},...messages.map(m=>({role:m.role==='model'?'assistant':'user',content:m.text}))],max_tokens:1200,temperature:0.4})});
+const catalog=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+groq},signal:AbortSignal.timeout(8000),cache:'no-store'});
+if(catalog.ok){
+const data=await catalog.json();
+const ids=(data.data||[]).filter((m:{id:string,active?:boolean})=>m.active!==false&&/llama|gpt-oss|qwen|kimi/i.test(m.id)&&!/guard|embed|whisper|tts|vision|audio|moderation/i.test(m.id)).map((m:{id:string})=>m.id) as string[];
+ids.sort((a,b)=>Number(!a.includes('instant'))-Number(!b.includes('instant')));
+for(const model of ids.slice(0,3)){
+const gr=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+groq,'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),body:JSON.stringify({model,messages:[{role:'system',content:'Sen MEDAS AI, Türkçe sağlık eğitimi asistanısın. Genel bilgi ver, tanı koyma, kişisel reçete veya doz önerme. Acil durumda 112 öner. Kaynak uydurma, canlı kaynak taraması yapmadığını belirt. Kişisel hasta veya gizli askerî bilgi isteme.'},...messages.map(m=>({role:m.role==='model'?'assistant':'user',content:m.text}))],max_tokens:1200,temperature:0.4})});
 if(gr.ok){const gd=await gr.json();const answer=gd.choices?.[0]?.message?.content;if(typeof answer==='string'&&answer.trim())return NextResponse.json({answer});}
-console.warn('Groq generation status',gr.status);
+console.warn('Groq generation status',model,gr.status);
+if(![400,404,503,429].includes(gr.status))break;
+}
+}else console.warn('Groq catalog status',catalog.status);
 }catch(e){console.warn('Groq request failed',e instanceof Error?e.name:'unknown');}
 }
 if(!key)return NextResponse.json({error:'Groq şu anda yanıt veremiyor.'},{status:503});
@@ -32,7 +41,7 @@ console.warn('Gemini generation status',model.name,r.status);
 if(![404,400,503].includes(r.status))break;
 }
 if(!r)return NextResponse.json({error:'Model yanıt vermedi.'},{status:503});
-if(!r.ok)return NextResponse.json({error:r.status===429?'Kullanım kotası doldu. Daha sonra deneyin.':r.status===503?'Google Gemini geçici olarak hizmet veremiyor. Daha sonra tekrar deneyin.':'Gemini bağlantısı başarısız. ('+r.status+')'},{status:503});
+if(!r.ok)return NextResponse.json({error:r.status===429?'Kullanım kotası doldu. Daha sonra deneyin.':r.status===503?'Groq ve Gemini şu anda yanıt üretemiyor. Daha sonra tekrar deneyin.':'Gemini bağlantısı başarısız. ('+r.status+')'},{status:503});
 const d=await r.json();const answer=d.candidates?.[0]?.content?.parts?.filter((p:{thought?:boolean})=>!p.thought).map((p:{text?:string})=>p.text||'').join('');
 if(!answer)return NextResponse.json({error:'Yanıt alınamadı.'},{status:502});
 return NextResponse.json({answer});
