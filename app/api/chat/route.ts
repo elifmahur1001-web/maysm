@@ -13,17 +13,17 @@ const list=await fetch('https://generativelanguage.googleapis.com/v1beta/models?
 if(!list.ok){console.warn('Gemini catalog status',list.status);return NextResponse.json({error:'Gemini model listesi hatası ('+list.status+').'},{status:503});}
 const catalog=await list.json();
 const models=(catalog.models||[]) as {name:string,supportedGenerationMethods?:string[]}[];
-const eligible=models.filter(m=>/^models\/gemini-[\d.]+-flash(?:-lite)?(?:-preview(?:-[\w-]+)?)?$/.test(m.name)&&m.supportedGenerationMethods?.includes('generateContent')).sort((a,b)=>Number(b.name.includes('lite'))-Number(a.name.includes('lite')));
+const eligible=models.filter(m=>/^models\/gemini-[\d.]+-flash(?:-lite)?(?:-preview(?:-[\w-]+)?)?$/.test(m.name)&&m.supportedGenerationMethods?.includes('generateContent')).sort((a,b)=>Number(a.name.includes('preview'))-Number(b.name.includes('preview'))||Number(a.name.includes('lite'))-Number(b.name.includes('lite'))||b.name.localeCompare(a.name,undefined,{numeric:true}));
 if(!eligible.length)return NextResponse.json({error:'Uygun Gemini Flash modeli bulunamadı.'},{status:503});
 let r:Response|undefined;
-for(const model of eligible.slice(0,3)){
-r=await fetch('https://generativelanguage.googleapis.com/v1beta/'+model.name+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(12000),body:JSON.stringify({systemInstruction:{parts:[{text:'Sen MEDAS AI, Türkçe konuşan genel sağlık eğitimi asistanısın. Açık ve anlaşılır yanıt ver. Tanı koyma, kişisel reçete veya doz önerme. Acil tehlikede 112 öner. Belirsizlikleri belirt. Gerçek hasta veya gizli askerî bilgi isteme. Kaynak uydurma; canlı kaynak taraması yapmadığını belirt. Gerektiğinde sağlık uzmanına yönlendir.'}]},contents:messages.map(m=>({role:m.role,parts:[{text:m.text}]})),generationConfig:{maxOutputTokens:1600,temperature:0.4}})});
+for(const model of eligible.slice(0,4)){
+r=await fetch('https://generativelanguage.googleapis.com/v1beta/'+model.name+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(9000),body:JSON.stringify({systemInstruction:{parts:[{text:'Sen MEDAS AI, Türkçe konuşan genel sağlık eğitimi asistanısın. Açık ve anlaşılır yanıt ver. Tanı koyma, kişisel reçete veya doz önerme. Acil tehlikede 112 öner. Belirsizlikleri belirt. Gerçek hasta veya gizli askerî bilgi isteme. Kaynak uydurma; canlı kaynak taraması yapmadığını belirt. Gerektiğinde sağlık uzmanına yönlendir.'}]},contents:messages.map(m=>({role:m.role,parts:[{text:m.text}]})),generationConfig:{maxOutputTokens:1600,temperature:0.4}})});
 if(r.ok)break;
 console.warn('Gemini generation status',model.name,r.status);
 if(![404,400,503].includes(r.status))break;
 }
 if(!r)return NextResponse.json({error:'Model yanıt vermedi.'},{status:503});
-if(!r.ok)return NextResponse.json({error:r.status===429?'Kullanım kotası doldu. Daha sonra deneyin.':'Gemini bağlantısı başarısız. ('+r.status+')'},{status:503});
+if(!r.ok)return NextResponse.json({error:r.status===429?'Kullanım kotası doldu. Daha sonra deneyin.':r.status===503?'Google Gemini geçici olarak hizmet veremiyor. Daha sonra tekrar deneyin.':'Gemini bağlantısı başarısız. ('+r.status+')'},{status:503});
 const d=await r.json();const answer=d.candidates?.[0]?.content?.parts?.filter((p:{thought?:boolean})=>!p.thought).map((p:{text?:string})=>p.text||'').join('');
 if(!answer)return NextResponse.json({error:'Yanıt alınamadı.'},{status:502});
 return NextResponse.json({answer});
