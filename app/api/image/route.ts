@@ -1,17 +1,13 @@
 import {NextResponse} from 'next/server';
-import {timingSafeEqual,createHmac} from 'node:crypto';
 export const maxDuration=60;
 export const runtime='nodejs';
 export async function POST(req:Request){
- const key=process.env.GEMINI_API_KEY?.trim(), model=process.env.MEDAS_IMAGE_MODEL?.trim(), secret=process.env.MEDAS_IMAGE_ACCESS_CODE?.trim();
- if(!key||!model||!secret||secret.length<16)return NextResponse.json({error:'Görsel üretimi henüz yönetici tarafından etkinleştirilmedi.'},{status:503});
+ const key=process.env.GEMINI_API_KEY?.trim(), model=process.env.MEDAS_IMAGE_MODEL?.trim();
+ if(!key||!model)return NextResponse.json({error:'Görsel üretimi henüz yönetici tarafından etkinleştirilmedi.'},{status:503});
  if(!/^gemini-[a-z0-9.-]+$/i.test(model))return NextResponse.json({error:'Görsel modeli yapılandırması geçersiz.'},{status:503});
- const equal=(a:string,b:string)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
- const token=req.headers.get('cookie')?.match(/(?:^|;\s*)medas_image_session=([^;]+)/)?.[1]||'';
- const [expiry,signature]=token.split('.');
- const sign=(v:string)=>createHmac('sha256',secret).update('medas-image:'+v).digest('hex');
- const valid=!!expiry&&!!signature&&Number(expiry)>Date.now()&&equal(signature,sign(expiry));
- if(!valid&&!equal(req.headers.get('x-medas-image-code')||'',secret))return NextResponse.json({error:'Görsel erişim kodunu bir kez girin.'},{status:401});
+ const token=req.headers.get('authorization')?.replace(/^Bearer /i,'')||'';
+ if(!token)return NextResponse.json({error:'Önce e-posta ile giriş yapın.'},{status:401});
+ try{const u=await fetch('https://pxlgchbrqwakholvrqlr.supabase.co/auth/v1/user',{headers:{apikey:'sb_publishable_0oYBsr-70G3Zoq7H12aVFw_TibuYVN_',Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(10000)});if(!u.ok)return NextResponse.json({error:'Oturum geçersiz.'},{status:401});const user=await u.json();if(user.email?.toLowerCase()!=='elifmahur1001@gmail.com'||!user.email_confirmed_at)return NextResponse.json({error:'Yetkisiz hesap.'},{status:403});}catch{return NextResponse.json({error:'Oturum doğrulanamadı.'},{status:503});}
  try{
  const raw=await req.text();if(raw.length>4000)return NextResponse.json({error:'İstek çok uzun.'},{status:400});
  const body=JSON.parse(raw);const prompt=typeof body?.prompt==='string'?body.prompt.trim():'';
@@ -22,6 +18,6 @@ export async function POST(req:Request){
  const img=Array.isArray(parts)?parts.find((p:any)=>p.inlineData&&['image/png','image/jpeg','image/webp'].includes(p.inlineData.mimeType)&&typeof p.inlineData.data==='string'):null;
  if(!img||img.inlineData.data.length>12000000)return NextResponse.json({error:'Uygun görsel alınamadı.'},{status:502});
  const response=NextResponse.json({image:'data:'+img.inlineData.mimeType+';base64,'+img.inlineData.data},{headers:{'Cache-Control':'no-store'}});
- const expires=String(Date.now()+86400000);response.cookies.set('medas_image_session',expires+'.'+sign(expires),{httpOnly:true,secure:true,sameSite:'strict',path:'/api/image',maxAge:86400});return response;
+ return response;
  }catch{return NextResponse.json({error:'Görsel üretimi tamamlanamadı.'},{status:503});}
 }
